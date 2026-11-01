@@ -33,6 +33,14 @@ def run(stackargs):
     stack.parse.add_optional(key="parallel",
                              default="true")
 
+    # The destroy run's clock for an ai project: add-project freezes this
+    # scanned default unless destroy.arguments.run_timeout sets one. 5100 s is
+    # the IaC run clock (saas-api RUN_TIMEOUT_SECONDS), so a default removal
+    # runs as long as an IaC one. An iac project's destroy never reads it.
+    stack.parse.add_optional(key="run_timeout",
+                             default=5100,
+                             types="int")
+
     # Add substacks
     stack.add_substack('config0-hub:::config0_core::delete_schedules')
     stack.add_substack('config0-hub:::config0_core::delete_resources_by_time')
