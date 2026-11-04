@@ -19,7 +19,6 @@ def _get_ipaddress(stack):
     return stack.get_resource(
         name=stack.hostname,
         must_be_one=True,
-        use_labels="project",
         resource_type=stack.resource_type_hostname,
     )[0][stack.ip_key]
 
@@ -27,7 +26,6 @@ def _get_private_key(stack):
     return stack.get_resource(
         name=stack.ssh_key_name,
         must_be_one=True,
-        use_labels="project",
         resource_type=stack.resource_type_ssh_key_name,
     )[0]["private_key"]
 
