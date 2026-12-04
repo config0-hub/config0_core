@@ -19,6 +19,7 @@ from config0_publisher.resource.tf_configure import flatten_labels
 
 
 def run(stackargs):
+    """Publish selected resource fields after renaming and then prefixing them."""
 
     import copy
 
@@ -65,17 +66,7 @@ def run(stackargs):
         match["match"] = flatten_labels(stack.deserialize(stack.labels_hash, json=True))
 
     match["must_be_one"] = True
-    resource_info = list(stack.get_resource(**match))
-
-    data = None
-
-    if isinstance(resource_info, list):
-        data = resource_info[0]
-    elif isinstance(resource_info, dict):
-        data = resource_info
-
-    if not data:
-        raise Exception(f"resource not found for match {match}")
+    data = list(stack.get_resource(**match))[0]
 
     if stack.get_attr("publish_keys_hash"):
         resource = stack.keys_to_dict(stack.deserialize(stack.publish_keys_hash, json=True),
@@ -98,7 +89,7 @@ def run(stackargs):
             del resource[_key]
 
     if stack.get_attr("prefix_key"):
-        for _key, _value in copied_dict.items():
+        for _key, _value in resource.copy().items():
             resource[f"{stack.prefix_key}/{_key}"] = _value
             del resource[_key]
 

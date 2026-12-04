@@ -26,13 +26,13 @@ from config0_publisher.loggerly import Config0Logger
 _UNSET_STATEFUL_IDS = ("", "null", "None", "none", "_random", None)
 
 
-class CmEnvVars:
+class _CmEnvVars:
     """
-    Some common methods to be inherited
+    Collects a tf_executor order's env vars from the stack's variables, the
+    environment and the defaults below
     """
 
     def __init__(self, stack):
-        self.classname = "CmEnvVars"
         self.stack = stack
         self.env_vars = {}
 
@@ -61,8 +61,6 @@ class CmEnvVars:
             "BUILD_TIMEOUT"
         ]
 
-        self.env_vars = {}
-
     @staticmethod
     def _default():
         return {
@@ -75,12 +73,12 @@ class CmEnvVars:
             "AWS_DEFAULT_REGION": "us-east-1"
         }
 
-    def add(self, keys, default_values=None, clobber=False):
+    def add(self, keys, default_values=None):
         if default_values:
             keys.extend(default_values.keys())
 
         for key in list(set(keys)):
-            if key in self.env_vars and not clobber:
+            if key in self.env_vars:
                 continue
             if self.stack.get_attr(key.lower()):
                 self.env_vars[key] = self.stack.get_attr(key.lower())
@@ -89,17 +87,11 @@ class CmEnvVars:
             elif default_values and key in default_values:
                 self.env_vars[key] = default_values[key]
 
-    def set_lambda(self, reset=False):
-        if reset:
-            self.reset()
-
+    def set_lambda(self):
         self.add(self.standard_lambda_keys,
                  self._default_lambda())
 
-    def set_resource(self, reset=False):
-        if reset:
-            self.reset()
-
+    def set_resource(self):
         # resource_configs is the decoded resource_configs_hash; env_vars is
         # optional in it.
         self.update(self.stack.resource_configs.get("env_vars"))
@@ -113,10 +105,7 @@ class CmEnvVars:
                 continue
             self.env_vars[key.upper()] = value
 
-    def set_common(self, reset=False):
-        if reset:
-            self.reset()
-
+    def set_common(self):
         self.add(self.common_keys,
                  self._default())
 
@@ -124,9 +113,6 @@ class CmEnvVars:
         if ("STATEFUL_ID" in self.env_vars
                 and self.env_vars["STATEFUL_ID"] in _UNSET_STATEFUL_IDS):
             del self.env_vars["STATEFUL_ID"]
-
-    def reset(self):
-        self.env_vars = {}
 
     def validate(self, env_vars=None, include_num=None):
         if not env_vars:
@@ -148,27 +134,8 @@ class CmEnvVars:
             elif _value is None:
                 env_vars[_key] = "None"
 
-    def insert(self, env_vars=None, add_env_vars=None, include_num=None):
-        # this env vars is for the stack and execgroup execution
-        # we need to specify create which will then
 
-        if not add_env_vars:
-            return
-
-        if not env_vars:
-            env_vars = self.env_vars
-
-        for _key, _value in add_env_vars.items():
-            if _key in env_vars:
-                continue
-
-            env_vars[_key] = _value
-
-        self.validate(env_vars,
-                      include_num=include_num)
-
-
-class TFRunExec:
+class _TFRunExec:
     """
     Builds the tf_executor order for the engine, which runs the
     Terraform/OpenTofu code in Lambda or CodeBuild based on the timeout
@@ -179,7 +146,7 @@ class TFRunExec:
         self.stack = stack
         self._set_tf_runtime()
 
-        self.cmvars = CmEnvVars(stack=stack)
+        self.cmvars = _CmEnvVars(stack=stack)
         self.cmvars.set_common()
         self.cmvars.set_lambda()
 
@@ -219,7 +186,7 @@ class TFRunExec:
         self.env_vars["SSM_NAME"] = self.stack.ssm_name
 
 
-class Config0Resource:
+class _Config0Resource:
     """
     This variables and settings to insert the resource, which
     is typically a cloud infrastructure in the Config0 resource db.
@@ -234,12 +201,11 @@ class Config0Resource:
         self.provider = stack.provider
         self.type = stack.resource_type
         self.name = stack.resource_name
-        self.resource_id = stack.resource_id
 
         self._parse_resource_configs()
         self._set_env_vars()
 
-        self.tfrun_exec = TFRunExec(self.stack)
+        self.tfrun_exec = _TFRunExec(self.stack)
 
         self._set_base_values()
 
@@ -267,7 +233,7 @@ class Config0Resource:
             self.values = {}
 
     def _set_env_vars(self):
-        cmvars = CmEnvVars(stack=self.stack)
+        cmvars = _CmEnvVars(stack=self.stack)
         cmvars.set_common()
         cmvars.set_resource()
         self.env_vars = cmvars.env_vars
@@ -312,9 +278,6 @@ class Config0Resource:
         return inputargs
 
     def get_output_inputargs(self):
-        if not self.output_keys:
-            return
-
         overide_values = {
             "name": self.name,
             "resource_type": self.type,
@@ -335,7 +298,7 @@ class Config0Resource:
         }
 
 
-class TFConfigHelper:
+class _TFConfigHelper:
     """
     The Terraform Execution Helper that helps organize and manage
     things like TF vars that are used to create terraform.tfvars file
@@ -347,11 +310,10 @@ class TFConfigHelper:
 
         self.stack = stack
         self.type = self.stack.terraform_type
-        self.resource_configs = self.stack.resource_configs
         self.stack.verify_variables()
 
         self.tf_vars = self.stack.tf_vars if self.stack.get_attr("tf_vars") else {}
-        self.config0_resource = Config0Resource(self.stack)
+        self.config0_resource = _Config0Resource(self.stack)
 
     def _get_tf_configs(self):
         if self.stack.get_attr("cloud_tags_hash"):
@@ -398,14 +360,10 @@ class TFConfigHelper:
 
     def _add_provider_maps(self, tf_configs):
         if self.stack.get_attr("provider") == "aws":
-            tf_configs["resource_configs"]["maps"] = {
-                "region": "aws_default_region"
-            }
+            tf_configs["resource_configs"].setdefault("maps", {})["region"] = "aws_default_region"
 
         if self.stack.get_attr("provider") == "do":
-            tf_configs["resource_configs"]["maps"] = {
-                "region": "do_region"
-            }
+            tf_configs["resource_configs"].setdefault("maps", {})["region"] = "do_region"
 
     def _add_cloudprovider(self):
         # add cloud provider specific regions
@@ -441,9 +399,6 @@ class TFConfigHelper:
         self.config0_resource.env_vars["CONFIG0_RESOURCE_EXEC_SETTINGS_HASH"] = self.stack.serialize(_settings, json=False)
 
         return self.config0_resource.get_inputargs()
-
-    def get_output_inputargs(self):
-        return self.config0_resource.get_output_inputargs()
 
 
 def run(stackargs):
@@ -558,12 +513,12 @@ def run(stackargs):
     stack.set_variable("resource_configs",
                        stack.deserialize(stack.resource_configs_hash, json=True))
 
-    tfconfig = TFConfigHelper(stack)
+    tfconfig = _TFConfigHelper(stack)
     inputargs = tfconfig.get_execgroup_inputargs()
     stack.cloud_resource.insert(**inputargs)
 
-    if stack.get_attr("publish_to_saas") and tfconfig.config0_resource.output_keys:
-        output_inputargs = tfconfig.get_output_inputargs()
+    if stack.get_attr("publish_to_saas"):
+        output_inputargs = tfconfig.config0_resource.get_output_inputargs()
         stack.output_resource_to_ui.insert(display=True,
                                            **output_inputargs)
 

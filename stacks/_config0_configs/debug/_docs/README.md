@@ -1,19 +1,21 @@
-# Debug Machine
+# Debug
 
 ## Description
-This stack creates a debug machine that sleeps for a configurable amount of time, providing a platform for debugging processes or configurations.
+This stack pauses its order for debugging. It does not create or publish a worker.
+The order timeout is `ttl + 60` seconds, leaving time for the shell to finish.
+The single-phase limit is 600 seconds, so `ttl` must not exceed 540 seconds.
 
 ## Variables
 
 ### Required
 | Name | Description | Default |
 |------|-------------|---------|
-| ttl | Time to live in seconds for the debug machine | 7200 |
+| ttl | Pause duration in seconds | 300 |
 
 ## Dependencies
 
 ### Substacks
-- [config0-hub:::config0_core::publish_worker](https://api-app.config0.com/web_api/v1.0/stacks/config0-hub/config0_core/publish_worker)
+None
 
 ### Execgroups
 None

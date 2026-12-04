@@ -41,7 +41,6 @@ def run(stackargs):
     # Initialize Variables in stack
     stack.init_variables()
 
-    stack.set_variable("_env_vars", {})
     stack.set_variable("_labels", {})
     stack.set_variable("_arguments", {})
 
@@ -78,12 +77,9 @@ def run(stackargs):
         for _key, _value in arguments.items():
             resource["values"]["arguments"][_key] = _value
 
-    if resource:
-        stack.record_vars_set(values=resource,
-                              labels=stack._labels)
-        description = f'added a variable set name {stack.vars_set_name}'
-    else:
-        description = f'failed to add variable set name {stack.vars_set_name}'
+    stack.record_vars_set(values=resource,
+                          labels=stack._labels)
+    description = f'added a variable set name {stack.vars_set_name}'
 
     stack.add_external_cmd(cmd="sleep 1",
                            order_type="empty_stack::shellout",

@@ -33,14 +33,15 @@ falling back to E for a first emission.
 (d2) as d1, must_succeed=False on both bad orders.
 
 (e) grandchild holds the wait: set_parallel(); wait_test_child(slow); wait_all(); ok
-  E.005      A
-  E.010      instruction/add wait_test_child
-  E.010.005  A-child
-  E.010.010  slow           (grandchild, in no list)
-  E.010.015  ** WAIT-child  base_wt=E.010
-  E.010.020  ok
-  E.015      ** WAIT        base_wt=E, held by E.010.*
-  E.020      ok deps=[WAIT]
+  E.005          A
+  E.010          instruction/add wait_test_child
+  E.010.005      stack/wait_test_child exec
+  E.010.005.005  A-child
+  E.010.005.010  slow           (grandchild, in no list)
+  E.010.005.015  ** WAIT-child  base_wt=E.010.005
+  E.010.005.020  ok
+  E.015          ** WAIT        base_wt=E, held by E.010.*
+  E.020          ok deps=[WAIT]
 
 (g) sequential order before the batch: slow; set_parallel(); ok; ok; wait_all(); ok
   E.005 slow  E.010 A deps=[slow]  E.015 ok deps=[A]  E.020 ok deps=[A]
@@ -49,19 +50,21 @@ falling back to E for a first emission.
 (h) parallel substacks B (fast) and C (slow), C must not hold B's wait:
                               set_parallel(); wait_test_child(fast) as B;
                               wait_test_child(slow) as C; wait_all(); ok
-  E.005      A
-  E.010      instruction/add B (fast)              base_wt=E
-  E.010.005  A-B
-  E.010.010  ok  E.010.015 ok  E.010.020 ok         base_wt=E.010
-  E.010.025  ** WAIT-B                              base_wt=E.010
-  E.010.030  ok deps=[WAIT-B]
-  E.015      instruction/add C (slow)  deps=[A]     base_wt=E
-  E.015.005  A-C
-  E.015.010  slow                                   base_wt=E.015
-  E.015.015  ** WAIT-C                              base_wt=E.015
-  E.015.020  ok deps=[WAIT-C]
-  E.020      ** WAIT-A  deps=[A]                    base_wt=E, held by E.010.* and E.015.*
-  E.025      ok deps=[WAIT-A]
+  E.005          A
+  E.010          instruction/add B (fast)              base_wt=E
+  E.010.005      stack/wait_test_child exec B
+  E.010.005.005  A-B
+  E.010.005.010  ok  E.010.005.015 ok  E.010.005.020 ok  base_wt=E.010.005
+  E.010.005.025  ** WAIT-B                              base_wt=E.010.005
+  E.010.005.030  ok deps=[WAIT-B]
+  E.015          instruction/add C (slow)  deps=[A]     base_wt=E
+  E.015.005      stack/wait_test_child exec C
+  E.015.005.005  A-C
+  E.015.005.010  slow                                   base_wt=E.015.005
+  E.015.005.015  ** WAIT-C                              base_wt=E.015.005
+  E.015.005.020  ok deps=[WAIT-C]
+  E.020          ** WAIT-A  deps=[A]                    base_wt=E, held by E.010.* and E.015.*
+  E.025          ok deps=[WAIT-A]
 """
 
 OK = "echo ok"

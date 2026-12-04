@@ -17,7 +17,7 @@
 
 from datetime import datetime
 
-from config0_stack_runtime.resource_record import recorded_teardown_timeout
+from config0_stack_runtime.resource_record import recorded_teardown_timeout, state_pointer_key
 
 # A recorded infrastructure teardown transports the row id, the schedule that
 # created it, and the engine budget the create ran with (the row's
@@ -79,19 +79,9 @@ def _get_keep_resources(stack):
     return _resource_ids
 
 
-_STATE_POINTER_KEYS = ("stateful_id",
-                       "remote_stateful_location",
-                       "remote_stateful_bucket")
-
 # saas-api's completion sweep reads the PR numbers off these rows for the
 # gitops cleanup run, then drops them - the destroy never unrecords them.
 _COMPLETION_SWEEP_RESOURCE_TYPES = ("pipeline", "pipeline_run")
-
-
-def _has_state_pointer(resource):
-    """A row carrying any state pointer is real infrastructure."""
-    return any(resource.get(key) not in (None, "", "null", "None")
-               for key in _STATE_POINTER_KEYS)
 
 
 def _is_ssm_secret(resource):
@@ -195,7 +185,7 @@ def _get_delete_resources(stack, keep_resource_ids=None):
                 added_ids.append(_id)
                 secret_candidates.append(_resource)
                 continue
-            if not _has_state_pointer(_resource):
+            if state_pointer_key(_resource) is None:
                 stack.logger.debug(
                     f"record-only row {_id} "
                     f"(resource_type={_resource.get('resource_type')}) - "

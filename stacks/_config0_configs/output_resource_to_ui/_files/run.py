@@ -75,18 +75,8 @@ def run(stackargs):
     if stack.get_attr("labels_hash"):
         match.update(flatten_labels(stack.deserialize(stack.labels_hash, json=True)))
 
-    resource_info = list(stack.get_resource(match=match,
-                                           must_be_one=True))
-
-    data = None
-
-    if isinstance(resource_info, list):
-        data = resource_info[0]
-    elif isinstance(resource_info, dict):
-        data = resource_info
-
-    if not data:
-        raise Exception(f"resource not found for match {match}")
+    data = list(stack.get_resource(match=match,
+                                   must_be_one=True))[0]
 
     resource = data
 

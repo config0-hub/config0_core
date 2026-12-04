@@ -15,15 +15,7 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 """
 
-_STATE_POINTER_KEYS = ("stateful_id",
-                       "remote_stateful_location",
-                       "remote_stateful_bucket")
-
-
-def _has_state_pointer(resource):
-    """A row carrying any state pointer is real infrastructure."""
-    return any(resource.get(key) not in (None, "", "null", "None")
-               for key in _STATE_POINTER_KEYS)
+from config0_stack_runtime.resource_record import state_pointer_key
 
 
 def _is_ssm_secret(resource):
@@ -89,7 +81,7 @@ def run(stackargs):
     # An id with no stored row lands here; its delete finds nothing.
     record_only_ids = [_id for _id in _ids
                        if _id not in secret_ids
-                       and not any(_has_state_pointer(row) for row in rows[_id])]
+                       and not any(state_pointer_key(row) for row in rows[_id])]
     record_only_ids.sort(
         key=lambda _id: any(_is_connection_pointer(row) for row in rows[_id]))
 

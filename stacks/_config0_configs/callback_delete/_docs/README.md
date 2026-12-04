@@ -11,7 +11,7 @@ This stack manages the deletion of resources and schedules in either parallel or
 |------|-------------|---------|
 | parallel_ids | Configuration for parallel ids | null |
 | sequential_ids | Configuration for sequential ids | null |
-| keep_resources | Configuration for keep resources | [ {"provider":"aws","resource_type":"ecr_repo"} ] |
+| keep_resources | Resources to keep, only when the project names them explicitly | null |
 
 ### Optional
 

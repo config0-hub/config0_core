@@ -16,10 +16,10 @@
 """
 
 def run(stackargs):
-
+    """Pause for debugging within one single-phase order, without creating a VM."""
     stack = newStack(stackargs)
 
-    stack.parse.add_required(key="ttl", default="7200")
+    stack.parse.add_required(key="ttl", default="300")
 
     # Initialize Variables in stack
     stack.init_variables()
@@ -28,7 +28,8 @@ def run(stackargs):
 
     stack.add_external_cmd(cmd=cmd,
                            order_type="sleep::shellout",
-                           human_description=f"This is machine to debug for ttl {stack.ttl}",
+                           human_description=f"Pause for debugging for {stack.ttl} seconds",
+                           timeout=int(stack.ttl) + 60,
                            display=True,
                            role="external/cli/execute")
 

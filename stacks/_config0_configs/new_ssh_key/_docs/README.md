@@ -1,7 +1,9 @@
 # SSH Key Management
 
 ## Description
-This stack creates SSH keys for secure resource access in cloud environments. It allows for creating new SSH keys or deleting and recreating existing ones with the clobber option.
+This stack creates an EC2 SSH key pair through the `aws::ssh_key_pair` Terraform execgroup. AWS keeps the private half in SSM Parameter Store at `/ec2/keypair/<key_pair_id>`. The `ssh_key_pair` resource row records `key_name`, `key_pair_id`, `public_key` and `private_key_ssm_path`, the parameter's name. No Config0 state, order or resource row holds the private half. Removing the resource deletes the key pair and its SSM parameter.
+
+The explicit `clobber` option first tears down the matching recorded key pair in the target AWS account and region through `config0_core::delete_resource`, then creates its replacement. More than one matching resource row is an error. Worker-owned key verbs remain retired.
 
 ## Variables
 
@@ -19,18 +21,20 @@ This stack creates SSH keys for secure resource access in cloud environments. It
 | run_id | config0 builtin - id of a run for the instance of a stack/workflow | null |
 | job_instance_id | config0 builtin - id of a job instance of a job in a schedule | null |
 | job_id | config0 builtin - id of job in a schedule | null |
-| clobber | Clobber/delete key if it exists | null |
+| clobber | Delete the matching recorded pair before creating its replacement | null |
+| aws_default_region | AWS region for the key pair and its private SSM parameter | ap-northeast-1 |
 
 ## Dependencies
 
 ### Substacks
-None
+- `config0-hub:::config0_core::tf_executor`
+- `config0-hub:::config0_core::delete_resource`
 
 ### Scripts
 None
 
 ### Execgroups
-None
+- `config0-hub:::aws::ssh_key_pair`
 
 ## License
 <pre>

@@ -1,4 +1,4 @@
-desc: A debug machine that sleeps for a configurable time period
+desc: Pause an order for debugging for a configurable number of seconds
 release: 0.1.0
 author: Gary Leong <gary@config0.com>
 license: GPL-3.0

@@ -15,41 +15,70 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 """
 
-def run(stackargs):
+import os
 
-    # instantiate authoring stack
+from config0_publisher.terraform import TFConstructor
+
+
+def run(stackargs):
+    """Declare an EC2 key pair whose private half stays in AWS SSM.
+
+    Explicit clobber tears down the recorded pair in this account and region
+    before creating its replacement. No worker key verb handles key material.
+    """
     stack = newStack(stackargs)
 
-    # Add default variables
-    stack.parse.add_optional(key="name", default='null')
-    stack.parse.add_optional(key="key_name", default='null')
+    stack.parse.add_optional(key="name", default="null")
+    stack.parse.add_optional(key="key_name", default="null",
+                             tags="tfvar,db", types="str")
     stack.parse.add_optional(key="schedule_id", default="null")
     stack.parse.add_optional(key="run_id", default="null")
     stack.parse.add_optional(key="job_instance_id", default="null")
     stack.parse.add_optional(key="job_id", default="null")
-    stack.parse.add_optional(key="clobber", default="null")
+    stack.parse.add_optional(key="clobber", default="null", types="bool,null")
+    stack.parse.add_optional(key="aws_default_region", default="ap-northeast-1",
+                             tags="tfvar,db,resource,tf_exec_env", types="str")
 
-    # Initialize Variables in stack
+    stack.add_execgroup("config0-hub:::aws::ssh_key_pair", "tf_execgroup")
+    stack.add_substack("config0-hub:::config0_core::tf_executor")
+    stack.add_substack("config0-hub:::config0_core::delete_resource")
+
     stack.init_variables()
+    stack.init_execgroups()
+    stack.init_substacks()
 
     if not stack.get_attr("key_name") and stack.get_attr("name"):
-        stack.set_variable("key_name", stack.name)
+        stack.set_variable("key_name", stack.name, tags="tfvar,db", types="str")
 
     if not stack.get_attr("key_name"):
-        msg = "key_name or name variable has to be set"
-        raise Exception(msg)
+        raise ValueError("key_name or name variable has to be set")
 
-    # ── CONFIG0-REWRITE · EXPECTED-BROKEN · EB-0002 ──────────────────────
-    # create_ssh_key / delete_ssh_key are REMOVED from the worker — SSH key
-    # creation/deletion moves to an external system that manages keys on
-    # config0's behalf. Both calls below raise until that system replaces
-    # this stack. Ref: current/expected-broken-registry.md#eb-0002
-    # ─────────────────────────────────────────────────────────────────────
-    # Delete key if clobber
     if stack.get_attr("clobber"):
-        stack.delete_ssh_key(stack.key_name)
+        rows = stack.get_resource(
+            name=stack.key_name, resource_type="ssh_key_pair", provider="aws",
+            match={"aws_account_id": os.environ["TARGET_AWS_ACCOUNT"],
+                   "aws_default_region": stack.aws_default_region},
+            overlay_tfstate=False,
+        )
+        if len(rows) > 1:
+            raise ValueError(f"expected at most one ssh_key_pair named "
+                             f"{stack.key_name}, found {len(rows)}")
+        if rows:
+            stack.delete_resource.insert(
+                display=True, arguments={"db_id": rows[0]["_id"], "must_exists": True},
+                human_description=f"Delete SSH key {stack.key_name} before replacement",
+            )
 
-    # Create key
-    stack.create_ssh_key(stack.key_name)
+    # EC2 generates the pair and owns its private SSM parameter. The resource
+    # row names that parameter, never the private half. EB-0002's worker verbs
+    # stay retired; this is the normal stack resource workflow.
+    tf = TFConstructor(stack=stack,
+                       provider="aws",
+                       execgroup_name=stack.tf_execgroup.name,
+                       tf_runtime="tofu:1.11.14",
+                       resource_name=stack.key_name,
+                       resource_type="ssh_key_pair")
+    tf.include(keys=["key_name", "key_pair_id", "public_key", "private_key_ssm_path"])
+    stack.tf_executor.insert(display=True, **tf.get())
 
     return stack.get_results()

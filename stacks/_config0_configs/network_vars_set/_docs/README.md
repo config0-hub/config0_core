@@ -9,12 +9,12 @@ This stack allows you to create and manage variable sets in Config0. It handles 
 | Name | Description | Default |
 |------|-------------|---------|
 | vars_set_name | Name of the variable set to be created | &nbsp; |
+| labels_hash | Resource labels in base64; decoded labels must not be empty | &nbsp; |
 
 ### Optional
 | Name | Description | Default |
 | ---- | ----------- | ------- |
 | env_vars_hash | Environment variables in base64 encoded format | 'null' |
-| labels_hash | Resource label in base64 | 'null' |
 | arguments_hash | Arguments in base64 encoded format | 'null' |
 | evaluate | Determines whether to evaluate arguments | 'null' |
 

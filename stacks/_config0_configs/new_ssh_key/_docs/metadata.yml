@@ -1,4 +1,4 @@
-desc: Creates SSH keys for secure resource access in cloud environments.
+desc: Creates SSH key pairs through EC2 with the private half kept in AWS SSM Parameter Store.
 release: 0.1.0
 author: Gary Leong <gary@config0.com>
 license: GPL-3.0

@@ -15,8 +15,11 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 """
 
-def run(stackargs):
+import shlex
 
+
+def run(stackargs):
+    """Emit an order that prints the description as literal text."""
     stack = newStack(stackargs)
 
     stack.parse.add_required(key="description", default="null")
@@ -28,7 +31,7 @@ def run(stackargs):
         stack.description = "This is an empty stack"
         stackargs["description"] = stack.description
 
-    cmd = f'echo "{stack.description}"'
+    cmd = f"printf '%s\\n' {shlex.quote(stack.description)}"
 
     stack.add_external_cmd(cmd=cmd,
                            order_type="empty_stack::shellout",
