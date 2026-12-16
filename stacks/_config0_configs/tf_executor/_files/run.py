@@ -476,7 +476,7 @@ def run(stackargs):
                              types="bool")
 
     stack.parse.add_optional(key="tf_runtime",
-                             default="tofu:1.10.6",
+                             default="tofu:1.13.11",
                              types="str")
 
     stack.parse.add_optional(key="ssm_name",

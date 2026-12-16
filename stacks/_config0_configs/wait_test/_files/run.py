@@ -98,13 +98,23 @@ def _child(stack, mode):
 def run(stackargs):
     stack = newStack(stackargs)
 
-    stack.parse.add_required(key="scenario", types="str", choices=["a", "b", "c", "d1", "d2", "e", "g", "h"])
+    stack.parse.add_required(key="scenario", types="str", choices=["a", "b", "c", "d1", "d2", "e", "g", "h", "interactive"])
     stack.add_substack("config0-hub:::config0_core::wait_test_child", "wait_child")
 
     stack.init_variables()
     stack.init_substacks()
 
     scenario = stack.scenario
+
+    if scenario == "interactive":
+        _ok(stack)
+        stack.add_interactive_order(
+            message="Run the final echo?",
+            reference="https://github.com/williaumwu/config0_yamls_repos/blob/main/wait-tests/interactive/config0.yaml",
+            timeout=120,
+        )
+        _ok(stack)
+        return stack.get_results()
 
     if scenario == "g":
         _slow(stack)
