@@ -1,0 +1,12 @@
+desc: Run an AWS CloudFormation change set and record the stack and selected outputs
+release: 1.0.0
+author: Gary Leong <gary@config0.com>
+license: GPL-3.0
+categories:
+   - builtin
+   - infrastructure
+   - aws
+tags:
+   - aws
+   - cloudformation
+   - iac

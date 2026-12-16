@@ -36,6 +36,7 @@ _TEARDOWN_KEYS = ("_id", "schedule_id")
 _RECORD_DELETE_KEYS = (
     "_id",
     "resource_id",
+    "cloudformation_stack_id",
     "stateful_id",
     "remote_stateful_location",
     "remote_stateful_bucket",
