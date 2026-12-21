@@ -114,13 +114,13 @@ def run(stackargs):
     if stack.get_attr("resource_type"):
         _destroy_match["resource_type"] = stack.resource_type
 
-    if stack.get_attr("must_exists"):
-        _destroy_match["must_exists"] = True
-
     if not _destroy_match:
         error_msg = "match for destroy resource cannot be wide open"
         stack.logger.error(error_msg)
         raise Exception(error_msg)
+
+    if stack.get_attr("must_exists"):
+        _destroy_match["must_exists"] = True
 
     # Stored row only: a destroy needs the frozen state pointer, never a
     # read-time overlay (which would abort on an unreachable artifact).

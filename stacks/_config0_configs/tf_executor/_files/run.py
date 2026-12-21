@@ -333,17 +333,6 @@ class _TFConfigHelper:
             tf_configs["terraform_type"] = self.type
 
         keys_to_include = [
-            "output_keys",
-            "output_prefix_key"
-        ]
-
-        for key in keys_to_include:
-            if not self.stack.resource_configs.get(key):
-                continue
-            tf_configs[key] = self.stack.resource_configs[key]
-
-        keys_to_include = [
-            "include_raw",
             "include_keys",
             "exclude_keys",
             "maps"
@@ -432,8 +421,7 @@ def run(stackargs):
                              types="str")
 
     stack.parse.add_optional(key="runtime_env_vars",
-                             default="null",
-                             types="str")
+                             types="dict")
 
     # ref 4532643623642 — the tf_exec_env channel. TFConstructor
     # (config0_publisher terraform.py _get_runtime_env_vars) hands this stack

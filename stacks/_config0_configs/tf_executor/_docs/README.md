@@ -22,7 +22,7 @@ This module manages Terraform/OpenTofu resource execution and interacts with the
 | terraform_type | Type of terraform configuration | null |
 | tf_vars_hash | Base64 encoded terraform variables | null |
 | resource_id | Configuration for resource id | null |
-| runtime_env_vars | Runtime environment variables | null |
+| runtime_env_vars | Dictionary of environment variables for the Terraform run | &nbsp; |
 | timeout | Configuration for timeout | 1650 |
 | compute_type | CodeBuild compute size for the engine run (AWS BUILD_GENERAL1_SMALL/MEDIUM/LARGE/XLARGE/2XLARGE); CodeBuild target only; unset = the engine's default | &nbsp; |
 | cloud_tags_hash | Resource tags for cloud provider | null |
