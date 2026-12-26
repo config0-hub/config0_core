@@ -217,10 +217,7 @@ class _Config0Resource:
         else:
             self.output_keys = []
 
-        self.output_keys.extend([
-            "remote_stateful_location",
-            "tf_runtime"]
-        )
+        self.output_keys.extend(["tf_runtime"])
 
         if resource_configs.get("output_prefix_key"):
             self.output_prefix_key = resource_configs["output_prefix_key"]
@@ -427,7 +424,7 @@ def run(stackargs):
     # (config0_publisher terraform.py _get_runtime_env_vars) hands this stack
     # its serialized runtime env vars under runtime_env_vars_hash, and the
     # per-order state-key identity (TFSTATE_ACCOUNT_ID, TFSTATE_REGION,
-    # TFSTATE_PROJECT, TFSTATE_STACK, TFSTATE_EXECGROUP) rides ONLY this
+    # TFSTATE_RUN_DEFINITION, TFSTATE_STACK, TFSTATE_EXECGROUP) rides ONLY this
     # channel. It must be DECLARED: get_attr serves declared keys only, so the
     # undeclared read below returned None and the whole hash was silently
     # dropped before TF_RUNTIME_SETTINGS.env_vars was sealed (live: vpc run

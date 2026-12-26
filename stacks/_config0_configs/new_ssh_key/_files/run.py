@@ -27,6 +27,7 @@ def run(stackargs):
     before creating its replacement. No worker key verb handles key material.
     """
     stack = newStack(stackargs)
+    stack.archive.run_timeout = 900
 
     stack.parse.add_optional(key="name", default="null")
     stack.parse.add_optional(key="key_name", default="null",

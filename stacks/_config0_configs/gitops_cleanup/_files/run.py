@@ -17,19 +17,19 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 
 class Main(newSchedStack):
-    """A removed project's gitops teardown, as its own HUB-frozen run.
+    """A removed run_definition's gitops teardown, as its own HUB-frozen run.
 
     One work job:
 
-        cleanup          `config0 gitops cleanup ...` - closes the project's
+        cleanup          `config0 gitops cleanup ...` - closes the run_definition's
                          recorded PRs (day-one code + mutation) with the add-on's
                          clone token and unregisters its state pairs from the
                          openci-tf settings table.
 
     Why a separate run (defect 49): a run executes in exactly ONE AWS account
-    (aws-connections contract). The project's destroy run is frozen to the
-    PROJECT's account, but the clone token (SSM) and the openci-tf-settings
-    table exist only in the hub. saas-api's remove_project dispatches this
+    (aws-connections contract). The run_definition's destroy run is frozen to the
+    RUN_DEFINITION's account, but the clone token (SSM) and the openci-tf-settings
+    table exist only in the hub. saas-api's remove_run_definition dispatches this
     stack frozen to the hub - the same shape as gitops_day_one_code - so the
     verb runs under gitops/tenant/execute with the hub's target session.
 
@@ -42,9 +42,9 @@ class Main(newSchedStack):
     def __init__(self, stackargs):
         newSchedStack.__init__(self, stackargs)
 
-        # The SOURCE project's identity - not "project_id": that is a Stack
-        # built-in bound to the DISPATCH project (c0-cleanup-<name>).
-        self.parse.add_required(key="gitops_project_id", types="str")
+        # The SOURCE run_definition's identity - not "run_definition_id": that is a Stack
+        # built-in bound to the DISPATCH run_definition (c0-cleanup-<name>).
+        self.parse.add_required(key="gitops_run_definition_id", types="str")
         self.parse.add_required(key="repo", types="str")  # owner/repo
         # Comma-separated PR numbers; absent when no PR was ever recorded.
         self.parse.add_optional(key="pr_numbers", default=None, types="str")
@@ -57,7 +57,7 @@ class Main(newSchedStack):
 
         parts = [
             "config0", "gitops", "cleanup",
-            f"project_id={self.stack.gitops_project_id}",
+            f"run_definition_id={self.stack.gitops_run_definition_id}",
             f"repo={self.stack.repo}",
         ]
         if self.stack.pr_numbers:
@@ -77,7 +77,7 @@ class Main(newSchedStack):
     def schedule(self):
         sched = self.new_schedule()
         sched.job = "cleanup"
-        sched.archive.timeout = 600
+        sched.archive.run_timeout = 1200
         sched.archive.timewait = 30
         sched.human_description = "gitops cleanup: PRs + state pairs"
         self.add_schedule()

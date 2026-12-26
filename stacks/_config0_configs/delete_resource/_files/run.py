@@ -84,6 +84,7 @@ def _dispatch_delete(stack, resource):
 def run(stackargs):
 
     stack = newStack(stackargs)
+    stack.archive.run_timeout = 5100
 
     stack.parse.add_optional(key="db_id", default="null")
     stack.parse.add_optional(key="resource_type", default="null")

@@ -51,7 +51,7 @@ def _teardown_projection(resource):
 
 
 def _get_keep_resources(stack):
-    """Collect the _ids of resources the project explicitly retains.
+    """Collect the _ids of resources the run_definition explicitly retains.
 
     Each keep entry is a match dict (provider / resource_type / name /
     hostname) applied per target schedule id; every matching record's _id
@@ -79,9 +79,17 @@ def _get_keep_resources(stack):
     return _resource_ids
 
 
-# saas-api's completion sweep reads the PR numbers off these rows for the
-# gitops cleanup run, then drops them - the destroy never unrecords them.
-_COMPLETION_SWEEP_RESOURCE_TYPES = ("pipeline", "pipeline_run")
+# saas-api's completion sweep reads the PR numbers off the pipeline rows for
+# the gitops cleanup run, then drops them - the destroy never unrecords them.
+# The per-run rows (attempt_group, fire_record, agent_result, run_store,
+# run_output, and draft_pr's pull_request) pile up with every run; one
+# unrecord order each would pass the CLI's 199-order batch limit, so the same
+# sweep drops them by run_definition_id (CON-279).
+_COMPLETION_SWEEP_RESOURCE_TYPES = (
+    "pipeline", "pipeline_run",
+    "attempt_group", "fire_record", "agent_result", "run_store", "run_output",
+    "pull_request",
+)
 
 
 def _is_ssm_secret(resource):
@@ -104,7 +112,7 @@ def _is_connection_pointer(resource):
     schedule resolves its target credentials through this row, so it must be
     unrecorded LAST - after every other record-only row of the schedule. Deleting
     it first 422s any sibling still resolving credentials ("No connection pointer
-    ... found"; found live 2026-09-10, remove-project of vpc-two-accounts). The
+    ... found"; found live 2026-09-10, remove-run-definition of vpc-two-accounts). The
     saas-api client folds the builder's top-level fields into ``data`` and
     get_resource flattens them back, so ``reference_target`` reads top-level."""
     return (resource.get("resource_type") == "reference"
@@ -131,12 +139,12 @@ def _get_delete_resources(stack, keep_resource_ids=None):
     - a record-only row (schedule_vars, job_vars, selectors, labels,
       reference, vars_set) has nothing to run. It is the destroy's own
       argument base and retry evidence (the addon destroy plan reads the
-      install's ``schedule_vars`` row; a project destroy re-reads its rows),
+      install's ``schedule_vars`` row; a run_definition destroy re-reads its rows),
       so it must outlive a FAILED destroy. It is collected here and unrecorded
       LAST, after every teardown order has settled (defect 45: deleting them
       at order-emit time consumed the base before the first teardown order
       ran, so a failed destroy could never be retried). The SaaS
-      ``run_complete`` by-project sweep remains the primary backstop, gated on
+      ``run_complete`` by-run-definition sweep remains the primary backstop, gated on
       a COMPLETED destroy; the stack's trailing unrecord is the second safety.
 
     Teardown candidates are deduplicated by _id and filtered by the keep
@@ -210,13 +218,13 @@ def _get_delete_resources(stack, keep_resource_ids=None):
             else:
                 sequential_candidates.append(_resource)
 
-    # A repeated project destroy legitimately finds no rows after the first
-    # sweep. Keep that retry idempotent, but make a broken project link visible.
+    # A repeated run_definition destroy legitimately finds no rows after the first
+    # sweep. Keep that retry idempotent, but make a broken run_definition link visible.
     if matched_row_count == 0:
         warning = (
-            "WARNING: zero resources matched the project's schedule ids "
+            "WARNING: zero resources matched the Run Workflow's schedule ids "
             f"{stack.to_list(stack.ref_schedule_ids)!r}; nothing to destroy. "
-            "If this project should still have resources, the resource-to-project "
+            "If this Run Workflow should still have resources, the resource-to-run-definition "
             "link is broken."
         )
         stack.logger.warning(warning)
@@ -298,7 +306,7 @@ def _remove_secrets_and_unrecord_rows_last(stack, secret_requests, record_only_r
       ``destroy=True`` on a pointer-less row has no state to tear down.
 
     Each unrecord order sets ``must_succeed=False``: the SaaS ``run_complete``
-    by-project sweep is the PRIMARY backstop and is gated on a COMPLETED
+    by-run-definition sweep is the PRIMARY backstop and is gated on a COMPLETED
     destroy. The CLI record-only delete fails loud on an already-gone row, so
     a must-succeed unrecord could fail an otherwise-complete destroy and block
     that primary sweep. The leave-in-place-on-failure guarantee is carried by
@@ -329,6 +337,7 @@ def _remove_secrets_and_unrecord_rows_last(stack, secret_requests, record_only_r
 def run(stackargs):
     """Main function to process stack arguments and manage resources."""
     stack = newStack(stackargs)
+    stack.archive.run_timeout = 5100
 
     # required stack args
     stack.parse.add_required(key="keep_resources",

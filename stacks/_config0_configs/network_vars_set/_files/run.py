@@ -22,7 +22,7 @@ def run(stackargs):
     # Required parameters
     stack.parse.add_required(key="vars_set_name")
 
-    # Human decision 2026-09-12 (run williaumwu_gvrrsw, project envsql-track):
+    # Human decision 2026-09-12 (run williaumwu_gvrrsw, run_definition envsql-track):
     # "It doesn't mean that it's a necessary requirement, but we're going to
     # force it as a requirement. We're going to be very opinionated about
     # this because we don't want users making this mistake. It's very

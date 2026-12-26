@@ -47,6 +47,7 @@ def _delete(stack, _id):
 def run(stackargs):
 
     stack = newStack(stackargs)
+    stack.archive.run_timeout = 5100
 
     # Required stack args: comma-separated resource db _ids
     stack.parse.add_required(key="db_ids",

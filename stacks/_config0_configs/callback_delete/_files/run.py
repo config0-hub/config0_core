@@ -18,6 +18,8 @@
 def run(stackargs):
 
     stack = newStack(stackargs)
+    # The removal's limit, unless destroy.run_timeout in config0.yaml sets one.
+    stack.archive.run_timeout = 5100
 
     # Required stack args
     stack.parse.add_required(key="parallel_ids",
@@ -32,14 +34,6 @@ def run(stackargs):
     # This is parallel override to delete resources and schedules in parallel
     stack.parse.add_optional(key="parallel",
                              default="true")
-
-    # The destroy run's clock for an ai project: add-project freezes this
-    # scanned default unless destroy.arguments.run_timeout sets one. 5100 s is
-    # the IaC run clock (saas-api RUN_TIMEOUT_SECONDS), so a default removal
-    # runs as long as an IaC one. An iac project's destroy never reads it.
-    stack.parse.add_optional(key="run_timeout",
-                             default=5100,
-                             types="int")
 
     # Add substacks
     stack.add_substack('config0-hub:::config0_core::delete_schedules')
@@ -101,9 +95,9 @@ def run(stackargs):
 
     # Final order: ONE callback to the SaaS. After the resource-removal and
     # schedule-removal subtrees settle, the SaaS deletes ALL traces of the
-    # project on its side (Convex project rows under every owner key) -
+    # run_definition on its side (Convex run_definition rows under every owner key) -
     # mirroring .original's destroy callback where the SaaS swept its own
     # tables. The chain is driven entirely by this stack's orders.
-    stack.add_project_delete_callback()
+    stack.add_run_definition_delete_callback()
 
     return stack.get_results()
