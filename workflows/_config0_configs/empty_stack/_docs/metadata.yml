@@ -1,0 +1,10 @@
+desc: Empty workflow that displays a description message
+release: 0.1.0
+author: Gary Leong <gary@config0.com>
+license: GPL-3.0
+categories:
+   - builtin
+   - infrastructure
+tags:
+   - builtin
+   - empty
