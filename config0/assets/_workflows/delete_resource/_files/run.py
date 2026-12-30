@@ -81,56 +81,49 @@ def _dispatch_delete(workflow, resource):
         raise ValueError(f"unknown delete mode {mode}")
 
 
-def run(workflowargs):
+def run(wf):
+    wf.run_timeout = 5100
 
-    workflow = newWorkflow(workflowargs)
-    workflow.archive.run_timeout = 5100
-
-    workflow.parse.add_optional(key="db_id", default="null")
-    workflow.parse.add_optional(key="resource_type", default="null")
-    workflow.parse.add_optional(key="name", default="null")
-    workflow.parse.add_optional(key="hostname", default="null")
-    workflow.parse.add_optional(key="ref_schedule_id", default="null")
-    workflow.parse.add_optional(key="must_exists", default="null")
-
-    # Initialize Variables in workflow
-    workflow.init_variables()
+    db_id = wf.optional("db_id", default="null")
+    resource_type = wf.optional("resource_type", default="null")
+    name = wf.optional("name", default="null")
+    hostname = wf.optional("hostname", default="null")
+    ref_schedule_id = wf.optional("ref_schedule_id", default="null")
+    wf.optional("must_exists", default="null")
 
     # Keyword arguments to get_resource: it has no _id keyword, so the id goes
     # in match, and ref_schedule_id is its schedule_id filter.
     _destroy_match = {}
 
-    if workflow.get_attr("db_id"):
-        _destroy_match["match"] = {"_id": workflow.db_id}
+    if wf.get_attr("db_id"):
+        _destroy_match["match"] = {"_id": db_id}
 
-    if workflow.get_attr("hostname"):
-        _destroy_match["hostname"] = workflow.hostname
+    if wf.get_attr("hostname"):
+        _destroy_match["hostname"] = hostname
 
-    if workflow.get_attr("name"):
-        _destroy_match["name"] = workflow.name
+    if wf.get_attr("name"):
+        _destroy_match["name"] = name
 
-    if workflow.get_attr("ref_schedule_id"):
-        _destroy_match["ref_schedule_id"] = workflow.ref_schedule_id
+    if wf.get_attr("ref_schedule_id"):
+        _destroy_match["ref_schedule_id"] = ref_schedule_id
 
-    if workflow.get_attr("resource_type"):
-        _destroy_match["resource_type"] = workflow.resource_type
+    if wf.get_attr("resource_type"):
+        _destroy_match["resource_type"] = resource_type
 
     if not _destroy_match:
         error_msg = "match for destroy resource cannot be wide open"
-        workflow.logger.error(error_msg)
+        wf.logger.error(error_msg)
         raise Exception(error_msg)
 
-    if workflow.get_attr("must_exists"):
+    if wf.get_attr("must_exists"):
         _destroy_match["must_exists"] = True
 
     # Stored row only: a destroy needs the frozen state pointer, never a
     # read-time overlay (which would abort on an unreachable artifact).
-    _dinputargs = workflow.get_resource(**_destroy_match, overlay_tfstate=False)
+    _dinputargs = wf.get_resource(**_destroy_match, overlay_tfstate=False)
 
     if _dinputargs and len(_dinputargs) == 1:
-        _dispatch_delete(workflow, _dinputargs[0])
+        _dispatch_delete(wf, _dinputargs[0])
     elif _dinputargs and len(_dinputargs) > 1:
         error_msg = f"More than resource found for {_destroy_match}"
         raise Exception(error_msg)
-
-    return workflow.get_results()

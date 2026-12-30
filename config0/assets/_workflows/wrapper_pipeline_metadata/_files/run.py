@@ -16,27 +16,12 @@
 """
 
 
-def run(workflowargs):
-    """Process workflow arguments and return results."""
-    #####################################
-    workflow = newWorkflow(workflowargs)
-    #####################################
+def run(wf):
+    """Store workflow arguments for later steps in the run."""
+    run_id = wf.required("run_id")
+    data = wf.required("data")
+    mkey = wf.required("mkey", default="default")
 
-    workflow.parse.add_required(key="run_id")
-    workflow.parse.add_required(key="data")
-    workflow.parse.add_required(key="mkey", default="default")
-
-    # Initialize Variables in workflow
-    workflow.init_variables()
-
-    inputargs = {
-        "run_id": workflow.run_id,
-        "data": workflow.data,
-        "mkey": workflow.mkey
-    }
-
-    workflow.run_store.set("run_id", inputargs["run_id"])
-    workflow.run_store.set("data", inputargs["data"])
-    workflow.run_store.set("mkey", inputargs["mkey"])
-
-    return workflow.get_results()
+    wf.run_store.set("run_id", run_id)
+    wf.run_store.set("data", data)
+    wf.run_store.set("mkey", mkey)

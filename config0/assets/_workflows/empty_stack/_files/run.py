@@ -18,25 +18,19 @@
 import shlex
 
 
-def run(workflowargs):
+def run(wf):
     """Emit an order that prints the description as literal text."""
-    workflow = newWorkflow(workflowargs)
+    wf.required("description", default="null")
 
-    workflow.parse.add_required(key="description", default="null")
+    description = wf.get_attr("description")
+    if not description:
+        description = "This is an empty workflow"
+        wf.workflowargs["description"] = description
 
-    # Initialize Variables in workflow
-    workflow.init_variables()
+    cmd = f"printf '%s\\n' {shlex.quote(description)}"
 
-    if not workflow.get_attr("description"):
-        workflow.description = "This is an empty workflow"
-        workflowargs["description"] = workflow.description
-
-    cmd = f"printf '%s\\n' {shlex.quote(workflow.description)}"
-
-    workflow.add_external_cmd(cmd=cmd,
-                              order_type="empty_stack::shellout",
-                              human_description=workflow.description,
-                              display=True,
-                              role="external/cli/execute")
-
-    return workflow.get_results()
+    wf.add_external_cmd(cmd=cmd,
+                        order_type="empty_stack::shellout",
+                        human_description=description,
+                        display=True,
+                        role="external/cli/execute")

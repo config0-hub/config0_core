@@ -88,69 +88,60 @@ def _slow(workflow):
 
 
 def _child(workflow, mode):
-    return workflow.wait_child.insert(
+    return workflow.workflows.wait_child.insert(
         display=True,
         arguments={"mode": mode},
         human_description=f"wait_test_child mode={mode}",
     )
 
 
-def run(workflowargs):
-    workflow = newWorkflow(workflowargs)
-
-    workflow.parse.add_required(key="scenario", types="str", choices=["a", "b", "c", "d1", "d2", "e", "g", "h", "interactive"])
-    workflow.add_subworkflow("config0-hub:::config0_core::wait_test_child", "wait_child")
-
-    workflow.init_variables()
-    workflow.init_subworkflows()
-
-    scenario = workflow.scenario
+def run(wf):
+    scenario = wf.required("scenario", types="str", choices=["a", "b", "c", "d1", "d2", "e", "g", "h", "interactive"])
+    wf.add_subworkflow("config0-hub:::config0_core::wait_test_child", "wait_child")
 
     if scenario == "interactive":
-        _ok(workflow)
-        workflow.add_interactive_order(
+        _ok(wf)
+        wf.add_interactive_order(
             message="Run the final echo?",
             reference="https://github.com/williaumwu/config0_yamls_repos/blob/main/wait-tests/interactive/config0.yaml",
             timeout=120,
         )
-        _ok(workflow)
-        return workflow.get_results()
+        _ok(wf)
+        return
 
     if scenario == "g":
-        _slow(workflow)
+        _slow(wf)
 
-    workflow.set_parallel()
+    wf.set_parallel()
 
     if scenario in ("a", "g"):
-        _ok(workflow)
-        _ok(workflow)
+        _ok(wf)
+        _ok(wf)
         if scenario == "a":
-            _ok(workflow)
+            _ok(wf)
     elif scenario == "b":
-        _ok(workflow)
-        _bad(workflow)
-        _ok(workflow)
+        _ok(wf)
+        _bad(wf)
+        _ok(wf)
     elif scenario == "c":
-        _ok(workflow)
-        _bad(workflow, must_succeed=False)
-        _ok(workflow)
+        _ok(wf)
+        _bad(wf, must_succeed=False)
+        _ok(wf)
     elif scenario == "d1":
-        _bad(workflow)
-        _bad(workflow)
-        _slow(workflow)
+        _bad(wf)
+        _bad(wf)
+        _slow(wf)
     elif scenario == "d2":
-        _bad(workflow, must_succeed=False)
-        _bad(workflow, must_succeed=False)
-        _slow(workflow)
+        _bad(wf, must_succeed=False)
+        _bad(wf, must_succeed=False)
+        _slow(wf)
     elif scenario == "e":
-        _child(workflow, "slow")
+        _child(wf, "slow")
     elif scenario == "h":
-        _child(workflow, "fast")
-        _child(workflow, "slow")
+        _child(wf, "fast")
+        _child(wf, "slow")
     else:
         raise ValueError(f"unsupported wait_test scenario: {scenario!r}")
 
-    workflow.wait_all(must_complete=scenario in ("d1", "d2"))
-    _ok(workflow)
-
-    return workflow.get_results()
+    wf.wait_all(must_complete=scenario in ("d1", "d2"))
+    _ok(wf)

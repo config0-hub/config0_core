@@ -20,66 +20,60 @@ import os
 from config0_publisher.terraform import TFConstructor
 
 
-def run(workflowargs):
+def run(wf):
     """Declare an EC2 key pair whose private half stays in AWS SSM.
 
     Explicit clobber tears down the recorded pair in this account and region
     before creating its replacement. No worker key verb handles key material.
     """
-    workflow = newWorkflow(workflowargs)
-    workflow.archive.run_timeout = 900
+    wf.run_timeout = 900
 
-    workflow.parse.add_optional(key="name", default="null")
-    workflow.parse.add_optional(key="key_name", default="null",
-                                tags="tfvar,db", types="str")
-    workflow.parse.add_optional(key="schedule_id", default="null")
-    workflow.parse.add_optional(key="run_id", default="null")
-    workflow.parse.add_optional(key="job_instance_id", default="null")
-    workflow.parse.add_optional(key="job_id", default="null")
-    workflow.parse.add_optional(key="clobber", default="null", types="bool,null")
-    workflow.parse.add_optional(key="aws_default_region", default="ap-northeast-1",
-                                tags="tfvar,db,resource,tf_exec_env", types="str")
+    name = wf.optional("name", default="null")
+    wf.optional("key_name", default="null", tags="tfvar,db", types="str")
+    wf.optional("schedule_id", default="null")
+    wf.optional("run_id", default="null")
+    wf.optional("job_instance_id", default="null")
+    wf.optional("job_id", default="null")
+    wf.optional("clobber", default="null", types="bool,null")
+    aws_default_region = wf.optional(
+        "aws_default_region", default="ap-northeast-1",
+        tags="tfvar,db,resource,tf_exec_env", types="str",
+    )
 
-    workflow.add_execgroup("config0-hub:::aws::ssh_key_pair", "tf_execgroup")
-    workflow.add_subworkflow("config0-hub:::config0_core::tf_executor")
-    workflow.add_subworkflow("config0-hub:::config0_core::delete_resource")
+    wf.add_execgroup("config0-hub:::aws::ssh_key_pair", "tf_execgroup")
+    wf.add_subworkflow("config0-hub:::config0_core::tf_executor")
+    wf.add_subworkflow("config0-hub:::config0_core::delete_resource")
 
-    workflow.init_variables()
-    workflow.init_execgroups()
-    workflow.init_subworkflows()
+    if not wf.get_attr("key_name") and wf.get_attr("name"):
+        wf.set_variable("key_name", name, tags="tfvar,db", types="str")
 
-    if not workflow.get_attr("key_name") and workflow.get_attr("name"):
-        workflow.set_variable("key_name", workflow.name, tags="tfvar,db", types="str")
-
-    if not workflow.get_attr("key_name"):
+    if not wf.get_attr("key_name"):
         raise ValueError("key_name or name variable has to be set")
 
-    if workflow.get_attr("clobber"):
-        rows = workflow.get_resource(
-            name=workflow.key_name, resource_type="ssh_key_pair", provider="aws",
+    if wf.get_attr("clobber"):
+        rows = wf.get_resource(
+            name=wf.vars.key_name, resource_type="ssh_key_pair", provider="aws",
             match={"aws_account_id": os.environ["TARGET_AWS_ACCOUNT"],
-                   "aws_default_region": workflow.aws_default_region},
+                   "aws_default_region": aws_default_region},
             overlay_tfstate=False,
         )
         if len(rows) > 1:
             raise ValueError(f"expected at most one ssh_key_pair named "
-                             f"{workflow.key_name}, found {len(rows)}")
+                             f"{wf.vars.key_name}, found {len(rows)}")
         if rows:
-            workflow.delete_resource.insert(
+            wf.workflows.delete_resource.insert(
                 display=True, arguments={"db_id": rows[0]["_id"], "must_exists": True},
-                human_description=f"Delete SSH key {workflow.key_name} before replacement",
+                human_description=f"Delete SSH key {wf.vars.key_name} before replacement",
             )
 
     # EC2 generates the pair and owns its private SSM parameter. The resource
     # row names that parameter, never the private half. EB-0002's worker verbs
     # stay retired; this is the normal workflow for recording resources.
-    tf = TFConstructor(workflow=workflow,
+    tf = TFConstructor(workflow=wf,
                        provider="aws",
-                       execgroup_name=workflow.tf_execgroup.name,
+                       execgroup_name=wf.execgroups.tf_execgroup.name,
                        tf_runtime="tofu:1.13.11",
-                       resource_name=workflow.key_name,
+                       resource_name=wf.vars.key_name,
                        resource_type="ssh_key_pair")
     tf.include(keys=["key_name", "key_pair_id", "public_key", "private_key_ssm_path"])
-    workflow.tf_executor.insert(display=True, **tf.get())
-
-    return workflow.get_results()
+    wf.workflows.tf_executor.insert(display=True, **tf.get())

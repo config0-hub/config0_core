@@ -42,28 +42,28 @@ class Main(newSchedWorkflow):
     def __init__(self, workflowargs):
         newSchedWorkflow.__init__(self, workflowargs)
 
-        # The SOURCE run_definition's identity - not "run_definition_id": that is a Workflow
-        # built-in bound to the DISPATCH run_definition (c0-cleanup-<name>).
-        self.parse.add_required(key="gitops_run_definition_id", types="str")
-        self.parse.add_required(key="repo", types="str")  # owner/repo
-        # Comma-separated PR numbers; absent when no PR was ever recorded.
-        self.parse.add_optional(key="pr_numbers", default=None, types="str")
-
     def run_cleanup(self):
         import shlex
 
-        self.workflow.init_variables()
-        self.workflow.verify_variables()
+        wf = self.wf
+        # The SOURCE run_definition's identity - not "run_definition_id": that is a Workflow
+        # built-in bound to the DISPATCH run_definition (c0-cleanup-<name>).
+        wf.required("gitops_run_definition_id", types="str")
+        wf.required("repo", types="str")  # owner/repo
+        # Comma-separated PR numbers; absent when no PR was ever recorded.
+        wf.optional("pr_numbers", default=None, types="str")
+
+        wf.verify_variables()
 
         parts = [
             "config0", "gitops", "cleanup",
-            f"run_definition_id={self.workflow.gitops_run_definition_id}",
-            f"repo={self.workflow.repo}",
+            f"run_definition_id={wf.vars.gitops_run_definition_id}",
+            f"repo={wf.vars.repo}",
         ]
-        if self.workflow.pr_numbers:
-            parts.append(f"pr_numbers={self.workflow.pr_numbers}")
+        if wf.vars.pr_numbers:
+            parts.append(f"pr_numbers={wf.vars.pr_numbers}")
 
-        self.workflow.add_external_cmd(
+        wf.add_external_cmd(
             cmd=" ".join(shlex.quote(part) for part in parts),
             role="gitops/tenant/execute",
             human_description="gitops cleanup: close recorded PRs and unregister state pairs",

@@ -63,8 +63,8 @@ def _get_keep_resources(workflow):
 
     _resource_ids = []
 
-    for _keep_entry in workflow.keep_resources:
-        for ref_schedule_id in workflow.to_list(workflow.ref_schedule_ids):
+    for _keep_entry in workflow.vars.keep_resources:
+        for ref_schedule_id in workflow.to_list(workflow.vars.ref_schedule_ids):
             match = dict(_keep_entry)
             match["ref_schedule_id"] = ref_schedule_id
             workflow.logger.debug(f"searching for keep resource {match}")
@@ -173,7 +173,7 @@ def _get_delete_resources(workflow, keep_resource_ids=None):
     # and row schedule_id; the CLI reads the frozen state pointer off the row.
     # Never overlay here - a read-time overlay aborts the whole list on any
     # row whose artifacts it cannot reach, and then nothing can be torn down.
-    for ref_schedule_id in workflow.to_list(workflow.ref_schedule_ids):
+    for ref_schedule_id in workflow.to_list(workflow.vars.ref_schedule_ids):
         _resources = workflow.get_resource(ref_schedule_id=ref_schedule_id,
                                            overlay_tfstate=False)
 
@@ -223,7 +223,7 @@ def _get_delete_resources(workflow, keep_resource_ids=None):
     if matched_row_count == 0:
         warning = (
             "WARNING: zero resources matched the Run Workflow's schedule ids "
-            f"{workflow.to_list(workflow.ref_schedule_ids)!r}; nothing to destroy. "
+            f"{workflow.to_list(workflow.vars.ref_schedule_ids)!r}; nothing to destroy. "
             "If this Run Workflow should still have resources, the resource-to-run-definition "
             "link is broken."
         )
@@ -334,67 +334,58 @@ def _remove_secrets_and_unrecord_rows_last(workflow, secret_requests, record_onl
         order["must_succeed"] = False
 
 
-def run(workflowargs):
+def run(wf):
     """Main function to process workflow arguments and manage resources."""
-    workflow = newWorkflow(workflowargs)
-    workflow.archive.run_timeout = 5100
+    wf.run_timeout = 5100
 
     # required workflow args
-    workflow.parse.add_required(key="keep_resources",
-                                default="null")
+    wf.required("keep_resources", default="null")
+    wf.required("ref_schedule_ids")
 
-    workflow.parse.add_required(key="ref_schedule_ids")
+    wf.optional("parallel_overide", default="null")
 
-    workflow.parse.add_optional(key="parallel_overide",
-                                default="null")
-
-    # Initialize Variables in workflow
-    workflow.init_variables()
-
-    keep_resource_ids = _get_keep_resources(workflow)
+    keep_resource_ids = _get_keep_resources(wf)
 
     (parallel_requests, sequential_requests,
      secret_requests, record_only_requests) = _get_delete_resources(
-        workflow,
+        wf,
         keep_resource_ids=keep_resource_ids)
 
     # parallel overide set True: remove everything concurrently (an explicit
     # caller opt-in for independent resources — no ordering guarantee).
     # Mirrors the original (_main/run.py:143-151): the combined tier list,
     # all removed inside one parallel window.
-    if workflow.get_attr("parallel_overide") and (parallel_requests or sequential_requests):
-        workflow.logger.debug("Parallel overide set True")
-        workflow.set_parallel()
+    if wf.get_attr("parallel_overide") and (parallel_requests or sequential_requests):
+        wf.logger.debug("Parallel overide set True")
+        wf.set_parallel()
         for resource in parallel_requests + sequential_requests:
-            workflow.logger.debug(f"removing resource {resource}")
-            workflow.remove_resource(**resource)
+            wf.logger.debug(f"removing resource {resource}")
+            wf.remove_resource(**resource)
         # wait_all(must_complete=True) inside closes the parallel window and
         # fences the SSM secret removes and the record-only unrecords behind
         # the whole concurrent batch.
-        _remove_secrets_and_unrecord_rows_last(workflow, secret_requests, record_only_requests)
-        return workflow.get_results()
+        _remove_secrets_and_unrecord_rows_last(wf, secret_requests, record_only_requests)
+        return
 
     # Two tiers, as the original (_main/run.py:153-167): the independent
     # (query_only/parent) tier torn down concurrently under set_parallel(),
     # then unset_parallel() emits the check-wait::api wait row so the
     # sequential tier waits on the whole batch.
     if parallel_requests:
-        workflow.set_parallel()
+        wf.set_parallel()
         for resource in parallel_requests:
-            workflow.logger.debug(f"removing resource {resource}")
-            workflow.remove_resource(**resource)
-        workflow.unset_parallel()
+            wf.logger.debug(f"removing resource {resource}")
+            wf.remove_resource(**resource)
+        wf.unset_parallel()
 
     # The sequential reverse-created_at chain. Each remove order depends on
     # the previous one (queue_ids edge), so resources that depend on one
     # another are removed dependency-safe, newest-created first.
     for resource in sequential_requests:
-        workflow.logger.debug(f"removing resource {resource}")
-        workflow.remove_resource(**resource)
+        wf.logger.debug(f"removing resource {resource}")
+        wf.remove_resource(**resource)
 
     # The SSM secret rows are removed, then the record-only rows unrecorded,
     # LAST, fenced behind every teardown order by a wait_all(must_complete=True)
     # barrier (user decision).
-    _remove_secrets_and_unrecord_rows_last(workflow, secret_requests, record_only_requests)
-
-    return workflow.get_results()
+    _remove_secrets_and_unrecord_rows_last(wf, secret_requests, record_only_requests)

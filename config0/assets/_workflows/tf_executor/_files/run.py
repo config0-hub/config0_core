@@ -94,7 +94,7 @@ class _CmEnvVars:
     def set_resource(self):
         # resource_configs is the decoded resource_configs_hash; env_vars is
         # optional in it.
-        self.update(self.workflow.resource_configs.get("env_vars"))
+        self.update(self.workflow.vars.resource_configs.get("env_vars"))
 
     def update(self, env_vars=None):
         if not env_vars:
@@ -155,7 +155,7 @@ class _TFRunExec:
 
         # ref 4532643623642
         if self.workflow.get_attr("runtime_env_vars"):
-            self.env_vars.update(self.workflow.runtime_env_vars)
+            self.env_vars.update(self.workflow.vars.runtime_env_vars)
 
         # cloud specific variables storage
         self._add_aws_ssm()
@@ -169,15 +169,14 @@ class _TFRunExec:
         _tf_version = None
 
         if self.workflow.get_attr("tf_runtime"):
-            _binary, _version = self.workflow.tf_runtime.split(":")
+            _binary, _version = self.workflow.vars.tf_runtime.split(":")
             _tf_binary = "tofu" if _binary in ["tofu", "opentofu"] else "terraform"
             _tf_version = _version
         if not _tf_binary:
             _tf_binary = "terraform"
             _tf_version = "1.5.4"
 
-        self.workflow.set_variable("tf_runtime",
-                                   f"{_tf_binary}:{_tf_version}")
+        self.workflow.vars.tf_runtime = f"{_tf_binary}:{_tf_version}"
 
     def _add_aws_ssm(self):
         if not self.workflow.get_attr("ssm_name"):
@@ -210,7 +209,7 @@ class _Config0Resource:
         self._set_base_values()
 
     def _parse_resource_configs(self):
-        resource_configs = self.workflow.resource_configs
+        resource_configs = self.workflow.vars.resource_configs
 
         if resource_configs.get("output_keys"):
             self.output_keys = resource_configs["output_keys"]
@@ -248,7 +247,7 @@ class _Config0Resource:
         self.values["resource_type"] = self.type
         self.values["name"] = self.name
         self.values["provider"] = self.provider
-        self.values["tf_runtime"] = self.workflow.tf_runtime
+        self.values["tf_runtime"] = self.workflow.vars.tf_runtime
 
         if self.workflow.resource_id:
             self.values["resource_id"] = self.workflow.resource_id
@@ -309,7 +308,7 @@ class _TFConfigHelper:
         self.type = self.workflow.terraform_type
         self.workflow.verify_variables()
 
-        self.tf_vars = self.workflow.tf_vars if self.workflow.get_attr("tf_vars") else {}
+        self.tf_vars = self.workflow.vars.tf_vars if self.workflow.get_attr("tf_vars") else {}
         self.config0_resource = _Config0Resource(self.workflow)
 
     def _get_tf_configs(self):
@@ -321,7 +320,7 @@ class _TFConfigHelper:
             }
 
         tf_configs = {
-            "tf_runtime": self.workflow.tf_runtime,
+            "tf_runtime": self.workflow.vars.tf_runtime,
             "tf_vars": self.tf_vars,
             "resource_configs": {}
         }
@@ -336,9 +335,9 @@ class _TFConfigHelper:
         ]
 
         for key in keys_to_include:
-            if not self.workflow.resource_configs.get(key):
+            if not self.workflow.vars.resource_configs.get(key):
                 continue
-            tf_configs["resource_configs"][key] = self.workflow.resource_configs[key]
+            tf_configs["resource_configs"][key] = self.workflow.vars.resource_configs[key]
 
         self._add_provider_maps(tf_configs)
 
@@ -387,38 +386,17 @@ class _TFConfigHelper:
         return self.config0_resource.get_inputargs()
 
 
-def run(workflowargs):
-    workflow = newWorkflow(workflowargs)
+def run(wf):
+    wf.required("provider", types="str")
+    execgroup_ref = wf.required("execgroup_ref", types="str")
+    wf.required("resource_name", types="str")
+    wf.required("resource_type", types="str")
+    resource_configs_hash = wf.required("resource_configs_hash", types="str")
 
-    workflow.parse.add_required(key="provider",
-                                types="str")
-
-    workflow.parse.add_required(key="execgroup_ref",
-                                types="str")
-
-    workflow.parse.add_required(key="resource_name",
-                                types="str")
-
-    workflow.parse.add_required(key="resource_type",
-                                types="str")
-
-    workflow.parse.add_required(key="resource_configs_hash",
-                                types="str")
-
-    workflow.parse.add_optional(key="terraform_type",
-                                default="null",
-                                types="str")
-
-    workflow.parse.add_optional(key="tf_vars_hash",
-                                default="null",
-                                types="str")
-
-    workflow.parse.add_optional(key="resource_id",
-                                default="null",
-                                types="str")
-
-    workflow.parse.add_optional(key="runtime_env_vars",
-                                types="dict")
+    wf.optional("terraform_type", default="null", types="str")
+    tf_vars_hash = wf.optional("tf_vars_hash", default="null", types="str")
+    wf.optional("resource_id", default="null", types="str")
+    wf.optional("runtime_env_vars", types="dict")
 
     # ref 4532643623642 — the tf_exec_env channel. TFConstructor
     # (config0_publisher terraform.py _get_runtime_env_vars) hands this workflow
@@ -429,82 +407,38 @@ def run(workflowargs):
     # undeclared read below returned None and the whole hash was silently
     # dropped before TF_RUNTIME_SETTINGS.env_vars was sealed (live: vpc run
     # williaumwu_ymdw2c failed in the state-key build with every field missing).
-    workflow.parse.add_optional(key="runtime_env_vars_hash",
-                                default="null",
-                                types="str")
-
-    workflow.parse.add_optional(key="timeout",
-                                default=1650,
-                                types="int")
+    runtime_env_vars_hash = wf.optional("runtime_env_vars_hash", default="null", types="str")
+    wf.optional("timeout", default=1650, types="int")
 
     # CodeBuild compute size for this order's engine run (AWS values:
     # BUILD_GENERAL1_SMALL|MEDIUM|LARGE|XLARGE|2XLARGE). CodeBuild target only;
     # no default, the engine's own project default applies when unset.
-    workflow.parse.add_optional(key="compute_type",
-                                types="str")
+    wf.optional("compute_type", types="str")
+    wf.optional("cloud_tags_hash", default='null', types="str")
+    wf.optional("stateful_id", default="_random", types="str")
+    wf.optional("remote_stateful_bucket", tags="resource,docker", default="null", types="str,null")
+    wf.optional("publish_to_saas", default="true", types="bool")
+    wf.optional("tf_runtime", default="tofu:1.13.11", types="str")
+    wf.optional("ssm_name", tags="resource,docker", types="str")
 
-    workflow.parse.add_optional(key="cloud_tags_hash",
-                                default='null',
-                                types="str")
+    wf.add_subworkflow('config0-hub:::config0_core::output_resource_to_ui')
 
-    workflow.parse.add_optional(key="stateful_id",
-                                default="_random",
-                                types="str")
+    # The parent passes the execution group's pinned address at run time.
+    wf.add_execgroup(execgroup_ref, "cloud_resource")
 
-    workflow.parse.add_optional(key="remote_stateful_bucket",
-                                tags="resource,docker",
-                                default="null",
-                                types="str,null")
+    if wf.get_attr("tf_vars_hash"):
+        wf.vars.tf_vars = wf.deserialize(tf_vars_hash, json=True)
 
-    workflow.parse.add_optional(key="publish_to_saas",
-                                default="true",
-                                types="bool")
+    # The serialized engine environment takes precedence over the direct input.
+    if wf.get_attr("runtime_env_vars_hash"):
+        wf.vars.runtime_env_vars = wf.deserialize(runtime_env_vars_hash, json=True)
 
-    workflow.parse.add_optional(key="tf_runtime",
-                                default="tofu:1.13.11",
-                                types="str")
+    wf.vars.resource_configs = wf.deserialize(resource_configs_hash, json=True)
 
-    workflow.parse.add_optional(key="ssm_name",
-                                tags="resource,docker",
-                                types="str")
-
-    # publish_resource -> output_resource_to_ui
-    workflow.add_subworkflow('config0-hub:::config0_core::output_resource_to_ui')
-
-    # Initialize Variables in workflow
-    workflow.init_variables()
-    workflow.init_execgroups()
-    workflow.init_subworkflows()
-
-    # add the execgroup
-    workflow.add_execgroup(workflow.execgroup_ref,
-                           "cloud_resource")
-
-    workflow.reset_execgroups()
-
-    # terraform variables
-    if workflow.get_attr("tf_vars_hash"):
-        workflow.set_variable("tf_vars",
-                              workflow.deserialize(workflow.tf_vars_hash, json=True))
-
-    # terraform executor runtime environment variables
-    # (injected into the engine run, Lambda or CodeBuild)
-    if workflow.get_attr("runtime_env_vars_hash"):
-        workflow.set_variable("runtime_env_vars",
-                              workflow.deserialize(workflow.runtime_env_vars_hash, json=True))
-
-    # configures config0 resource db
-    # e.g. values, env_vars, query keys, add_keys, exclude_keys, maps, etc.
-    workflow.set_variable("resource_configs",
-                          workflow.deserialize(workflow.resource_configs_hash, json=True))
-
-    tfconfig = _TFConfigHelper(workflow)
+    tfconfig = _TFConfigHelper(wf)
     inputargs = tfconfig.get_execgroup_inputargs()
-    workflow.cloud_resource.insert(**inputargs)
+    wf.execgroups.cloud_resource.insert(**inputargs)
 
-    if workflow.get_attr("publish_to_saas"):
+    if wf.get_attr("publish_to_saas"):
         output_inputargs = tfconfig.config0_resource.get_output_inputargs()
-        workflow.output_resource_to_ui.insert(display=True,
-                                              **output_inputargs)
-
-    return workflow.get_results()
+        wf.workflows.output_resource_to_ui.insert(display=True, **output_inputargs)

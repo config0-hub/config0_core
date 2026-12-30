@@ -15,55 +15,48 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 """
 
-def run(workflowargs):
-
-    workflow = newWorkflow(workflowargs)
-
+def run(wf):
     # Add required arguments
-    workflow.parse.add_required(key="parallel_ids", default="null")
-    workflow.parse.add_required(key="sequential_ids", default="null")
-    workflow.parse.add_optional(key="parallel_overide", default="null")
-
-    # Initialize Variables in workflow
-    workflow.init_variables()
+    wf.required("parallel_ids", default="null")
+    wf.required("sequential_ids", default="null")
+    wf.optional("parallel_overide", default="null")
 
     # Do parallel schedule deletes
-    if workflow.get_attr("parallel_ids") and not isinstance(workflow.parallel_ids, list):
-        workflow.parallel_ids = [workflow.parallel_ids]
+    if wf.get_attr("parallel_ids") and not isinstance(wf.vars.parallel_ids, list):
+        wf.vars.parallel_ids = [wf.vars.parallel_ids]
 
-    if workflow.get_attr("sequential_ids") and not isinstance(workflow.sequential_ids, list):
-        workflow.sequential_ids = [workflow.sequential_ids]
+    if wf.get_attr("sequential_ids") and not isinstance(wf.vars.sequential_ids, list):
+        wf.vars.sequential_ids = [wf.vars.sequential_ids]
 
     all_schedule_ids = []
 
-    if workflow.get_attr("parallel_ids"):
-        all_schedule_ids.extend(workflow.parallel_ids)
+    if wf.get_attr("parallel_ids"):
+        all_schedule_ids.extend(wf.vars.parallel_ids)
 
-    if workflow.get_attr("sequential_ids"):
-        all_schedule_ids.extend(workflow.sequential_ids)
+    if wf.get_attr("sequential_ids"):
+        all_schedule_ids.extend(wf.vars.sequential_ids)
 
-    workflow.set_parallel()
+    wf.set_parallel()
 
     # parallel overide set True
-    if workflow.get_attr("parallel_overide") and all_schedule_ids:
-        workflow.logger.debug("Executing delete schedule_ids in parallel")
+    if wf.get_attr("parallel_overide") and all_schedule_ids:
+        wf.logger.debug("Executing delete schedule_ids in parallel")
         for _num, parallel_id in enumerate(all_schedule_ids):
-            workflow.remove_schedule(parallel_id)
-        return workflow.get_results()
+            wf.remove_schedule(parallel_id)
+        return
 
     # Delete parallel schedules
-    if workflow.get_attr("parallel_ids"):
-        for _num, parallel_id in enumerate(workflow.parallel_ids):
-            workflow.remove_schedule(parallel_id)
+    if wf.get_attr("parallel_ids"):
+        for _num, parallel_id in enumerate(wf.vars.parallel_ids):
+            wf.remove_schedule(parallel_id)
 
     # Delete sequential ids
-    if not workflow.get_attr("sequential_ids"):
-        return workflow.get_results()
+    if not wf.get_attr("sequential_ids"):
+        return
 
     # unset_parallel() emits the check-wait::api row when parallel removals
     # were queued; with none queued there is nothing to wait for.
-    workflow.unset_parallel()
+    wf.unset_parallel()
 
-    for sequential_id in workflow.sequential_ids:
-        workflow.remove_schedule(sequential_id)
-    return workflow.get_results()
+    for sequential_id in wf.vars.sequential_ids:
+        wf.remove_schedule(sequential_id)

@@ -15,22 +15,15 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 """
 
-def run(workflowargs):
+def run(wf):
     """Pause for debugging within one single-phase order, without creating a VM."""
-    workflow = newWorkflow(workflowargs)
+    ttl = wf.required("ttl", default="300")
 
-    workflow.parse.add_required(key="ttl", default="300")
+    cmd = f'sleep {ttl}'
 
-    # Initialize Variables in workflow
-    workflow.init_variables()
-
-    cmd = f'sleep {workflow.ttl}'
-
-    workflow.add_external_cmd(cmd=cmd,
-                              order_type="sleep::shellout",
-                              human_description=f"Pause for debugging for {workflow.ttl} seconds",
-                              timeout=int(workflow.ttl) + 60,
-                              display=True,
-                              role="external/cli/execute")
-
-    return workflow.get_results()
+    wf.add_external_cmd(cmd=cmd,
+                        order_type="sleep::shellout",
+                        human_description=f"Pause for debugging for {ttl} seconds",
+                        timeout=int(ttl) + 60,
+                        display=True,
+                        role="external/cli/execute")

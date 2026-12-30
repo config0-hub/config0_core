@@ -28,25 +28,19 @@ SLOW = "sleep 20"
 OK = "echo ok"
 
 
-def run(workflowargs):
-    workflow = newWorkflow(workflowargs)
-
-    workflow.parse.add_optional(
-        key="mode",
+def run(wf):
+    mode = wf.optional(
+        "mode",
         types="str",
         default="slow",
         choices=["slow", "fast"],
     )
 
-    workflow.init_variables()
-
-    workflow.set_parallel()
-    if workflow.mode == "slow":
-        workflow.add_external_cmd(cmd=SLOW, role="external/cli/execute")
+    wf.set_parallel()
+    if mode == "slow":
+        wf.add_external_cmd(cmd=SLOW, role="external/cli/execute")
     else:
         for _ in range(3):
-            workflow.add_external_cmd(cmd=OK, role="external/cli/execute")
-    workflow.wait_all()
-    workflow.add_external_cmd(cmd=OK, role="external/cli/execute")
-
-    return workflow.get_results()
+            wf.add_external_cmd(cmd=OK, role="external/cli/execute")
+    wf.wait_all()
+    wf.add_external_cmd(cmd=OK, role="external/cli/execute")
